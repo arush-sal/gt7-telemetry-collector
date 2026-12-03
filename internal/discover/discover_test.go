@@ -369,6 +369,23 @@ func TestFindContextDeadline(t *testing.T) {
 	}
 }
 
+// lateCtx has a deadline already passed but has not yet reported Done/Err: the window between a
+// socket deadline firing and the context's timer firing.
+type lateCtx struct{ context.Context }
+
+func (lateCtx) Deadline() (time.Time, bool) { return time.Now().Add(-time.Millisecond), true }
+
+func TestFindContextDeadlineBeforeTimer(t *testing.T) {
+	t.Parallel()
+	silent := udp(t)
+	o := Options{SendPort: port(silent), Timeout: time.Minute,
+		targets: fixed([]netip.Addr{loopback}, []netip.Addr{loopback}), srchPorts: [2]int{port(silent), port(silent)}}
+	_, err := Find(lateCtx{context.Background()}, o)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Find err = %v, want context.DeadlineExceeded", err)
+	}
+}
+
 func TestFindBindError(t *testing.T) {
 	t.Parallel()
 	busy, err := net.ListenUDP("udp4", &net.UDPAddr{})
