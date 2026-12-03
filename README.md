@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://arush-sal.github.io/gt7-telemetry-collector/"><img src=".github/assets/logo.webp" alt="gt7-telemetry-collector logo" width="200" height="200"></a>
+<a href="https://gt7-telemetry-collector.aru.sh/"><img src=".github/assets/logo.webp" alt="gt7-telemetry-collector logo" width="200" height="200"></a>
 
 <h1>gt7-telemetry-collector</h1>
 <p>From PS5 UDP packets to canonical telemetry frames, ready for RTPS.</p>
@@ -9,11 +9,11 @@
 [![Tests](https://github.com/arush-sal/gt7-telemetry-collector/actions/workflows/test.yml/badge.svg)](https://github.com/arush-sal/gt7-telemetry-collector/actions/workflows/test.yml)
 [![Security](https://github.com/arush-sal/gt7-telemetry-collector/actions/workflows/security.yml/badge.svg)](https://github.com/arush-sal/gt7-telemetry-collector/actions/workflows/security.yml)
 [![Release](https://github.com/arush-sal/gt7-telemetry-collector/actions/workflows/release.yml/badge.svg)](https://github.com/arush-sal/gt7-telemetry-collector/actions/workflows/release.yml)
-[![Hugo Docs](https://github.com/arush-sal/gt7-telemetry-collector/actions/workflows/docs.yml/badge.svg)](https://arush-sal.github.io/gt7-telemetry-collector/)
+[![Hugo Docs](https://github.com/arush-sal/gt7-telemetry-collector/actions/workflows/docs.yml/badge.svg)](https://gt7-telemetry-collector.aru.sh/)
 [![License: BSL 1.1](https://img.shields.io/badge/License-BSL%201.1-blue)](LICENSE)
 [![Go Reference](https://img.shields.io/badge/Go-Reference-007d9c?logo=go&logoColor=white)](https://pkg.go.dev/github.com/arush-sal/gt7-telemetry-collector)
 
-<a href="https://arush-sal.github.io/gt7-telemetry-collector/docs/">Documentation</a> &middot;
+<a href="https://gt7-telemetry-collector.aru.sh/docs/">Documentation</a> &middot;
 <a href="#install">Install</a> &middot;
 <a href="#quick-start">Quick start</a> &middot;
 <a href="#how-it-works">How it works</a> &middot;
@@ -32,8 +32,8 @@ canonical protobuf frames to a Real Time Processing System (RTPS) over gRPC,
 a Unix stream socket, or HTTP(S).
 Optional raw dumps preserve received bytes for debugging and offline analysis.
 
-Documentation uses [Hugo + Hextra](https://arush-sal.github.io/gt7-telemetry-collector/).
-See the [contributor guide](https://arush-sal.github.io/gt7-telemetry-collector/docs/contributing/) to build it locally.
+Documentation uses [Hugo + Hextra](https://gt7-telemetry-collector.aru.sh/).
+See the [contributor guide](https://gt7-telemetry-collector.aru.sh/docs/contributing/) to build it locally.
 
 ## Install
 
@@ -336,7 +336,7 @@ WebSocket (contract `gt7.inputs.v1`). It is off by default: without
 `--ws-listen` nothing is bound and behavior is unchanged. A browser cannot
 accept inbound connections, so the collector listens and the browser connects.
 Enabling it stores nothing; `--rawdump-dir` is unaffected. Full reference:
-[Browser streaming docs](https://arush-sal.github.io/gt7-telemetry-collector/docs/browser-streaming/).
+[Browser streaming docs](https://gt7-telemetry-collector.aru.sh/docs/browser-streaming/).
 
 ```sh
 # WS only (no RTPS), loopback
