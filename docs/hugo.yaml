@@ -1,4 +1,4 @@
-baseURL: https://arush-sal.github.io/gt7-telemetry-collector/
+baseURL: https://gt7-telemetry-collector.aru.sh/
 title: gt7-telemetry-collector
 locale: en-US
 enableRobotsTXT: true
