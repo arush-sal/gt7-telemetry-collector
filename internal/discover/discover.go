@@ -214,6 +214,10 @@ func exchange(ctx context.Context, conn *net.UDPConn, pkts []packet, wait time.D
 				return netip.Addr{}, false, ctx.Err()
 			}
 			if errors.Is(err, os.ErrDeadlineExceeded) {
+				// end may be ctx's own deadline: its timer can fire after the socket's.
+				if d, ok := ctx.Deadline(); ok && !time.Now().Before(d) {
+					return netip.Addr{}, false, context.DeadlineExceeded
+				}
 				return netip.Addr{}, false, nil
 			}
 			return netip.Addr{}, false, fmt.Errorf("discover: read: %w", err)
