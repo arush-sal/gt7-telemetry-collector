@@ -61,7 +61,7 @@ jobs:
           format: table
           severity: HIGH,CRITICAL
           exit-code: "1"
-          version: v0.76.2
+          version: v0.77.0
           cache: ${{ toJSON(inputs.cache) != 'false' }}
           timeout: 10m
 
@@ -82,7 +82,7 @@ jobs:
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           inputs: .github
-          version: 1.32.0
+          version: 1.33.1
           min-severity: high
           advanced-security: false
           annotations: true
@@ -108,7 +108,7 @@ jobs:
           cache-dependency-path: go.sum
 
       - name: Install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
       - name: Run govulncheck
         run: govulncheck ./...
@@ -130,7 +130,7 @@ jobs:
       # the reusable workflow requests security-events: write for SARIF upload.
       # The action exits non-zero when vulnerabilities are found.
       - name: Scan Go module inventories
-        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        uses: google/osv-scanner-action/osv-scanner-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
         with:
           scan-args: |-
             --lockfile=go.mod
