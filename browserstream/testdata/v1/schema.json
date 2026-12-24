@@ -32,12 +32,10 @@
             "brake": { "$ref": "#/$defs/percentCapability" },
             "throttle": { "$ref": "#/$defs/percentCapability" },
             "steering": {
-              "type": "object",
-              "required": ["available", "reason"],
-              "properties": {
-                "available": { "const": false },
-                "reason": { "const": "driver_steering_input_unverified" }
-              }
+              "oneOf": [
+                { "$ref": "#/$defs/steeringCapability" },
+                { "$ref": "#/$defs/steeringUnavailable" }
+              ]
             }
           }
         },
@@ -52,6 +50,29 @@
         "unit": { "const": "percent" },
         "min": { "const": 0 },
         "max": { "const": 100 }
+      }
+    },
+    "steeringCapability": {
+      "description": "min and max bound every value; they are not the car's full lock.",
+      "type": "object",
+      "required": ["available", "unit", "min", "max", "neutral", "positive", "provenance"],
+      "properties": {
+        "available": { "const": true },
+        "unit": { "const": "degrees" },
+        "min": { "const": -900 },
+        "max": { "const": 900 },
+        "neutral": { "const": 0 },
+        "positive": { "const": "left" },
+        "provenance": { "const": "in_game_steering_wheel" }
+      }
+    },
+    "steeringUnavailable": {
+      "description": "Sent by collectors up to v1.0.0.",
+      "type": "object",
+      "required": ["available", "reason"],
+      "properties": {
+        "available": { "const": false },
+        "reason": { "const": "driver_steering_input_unverified" }
       }
     },
     "sample": {
@@ -76,7 +97,12 @@
           "properties": {
             "brake": { "$ref": "#/$defs/percentOrNull" },
             "throttle": { "$ref": "#/$defs/percentOrNull" },
-            "steering": { "type": "null" }
+            "steering": {
+              "oneOf": [
+                { "type": "null" },
+                { "type": "number", "minimum": -900, "maximum": 900 }
+              ]
+            }
           }
         }
       }

@@ -19,8 +19,12 @@ directory; there is no code dependency between repositories.
   ADR 0002 rule 6 tolerance rules instead of hard-failing on full schema
   validation: for example, ignore a message with an unknown `type`
   (`unknown.type.json`), and do not fail the connection on a `hello` whose
-  steering capability differs from today's (`hello.steering-available.json`);
+  steering capability is not one you know (`hello.steering-no-unit.json`);
   whether to use steering is the consumer's decision.
+- `valid/hello.no-steering.json` is the `hello` of collectors up to v1.0.0, which
+  did not send steering. Consumers must accept both forms. Every other `valid/`
+  file is what the collector sends today, apart from `futureField` in
+  `sample.unknown-field.json`.
 - `transcripts/*.jsonl` - whole-connection transcripts recorded from real hub
   runs (`hub_test.go`, `TestTranscripts`), one compact message per line in
   send order. Every line passes the schema. Regenerate with
@@ -40,8 +44,12 @@ Rule: every `valid/` file passes and every `invalid/` file fails.
 
 ## Semantics
 
-`null` for `inputs.brake` / `inputs.throttle` means "no reading", never `0`.
-`inputs.steering` is always `null` in v1.
+`null` in `inputs` means "no reading", never `0`.
+
+`inputs.steering` is the angle of GT7's in-game steering wheel in degrees: `0` is
+centred (`sample.steering-zero.json`), positive is left. It is the driver's hands
+with a steering wheel, not with a controller. See
+`docs/adr/0004-steering-wheel-angle.md`.
 
 JSON cannot carry NaN or Inf, so those cases are covered by Go encoder tests
 in Phase 1, not by fixtures.

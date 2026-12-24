@@ -349,9 +349,11 @@ gt7-collector --ps5=192.168.1.50 --rtps=localhost:50051 \
   --ws-listen=127.0.0.1:8765 --ws-origin=https://trainer.example.com
 ```
 
-- **Data:** `inputs.brake` and `inputs.throttle`, percent 0..100, or `null` for
-  no reading. **Steering is unavailable** (`inputs.steering` is always `null`):
-  no verified driver steering field exists, so only brake and throttle are sent.
+- **Data:** `inputs.brake` and `inputs.throttle` in percent 0..100, and
+  `inputs.steering` in degrees (0 = centred, + = left). `null` means no reading.
+  Steering is the angle of GT7's **in-game** steering wheel: it follows your hands
+  with a steering wheel, but **not** the stick of a controller. See
+  [ADR 0004](docs/adr/0004-steering-wheel-angle.md).
 - **URL:** `ws://127.0.0.1:8765/v1/stream` (`wss://` with `--ws-tls-cert` and
   `--ws-tls-key`). `GET /healthz` returns `{"status":"ok"}`.
 - **Origin:** `--ws-origin` is required and matched exactly (repeat for more).

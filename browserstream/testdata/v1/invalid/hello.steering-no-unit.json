@@ -19,7 +19,11 @@
     },
     "steering": {
       "available": true,
-      "reason": "driver_steering_input_unverified"
+      "min": -900,
+      "max": 900,
+      "neutral": 0,
+      "positive": "left",
+      "provenance": "in_game_steering_wheel"
     }
   },
   "status": "source_live"

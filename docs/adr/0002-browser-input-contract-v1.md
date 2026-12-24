@@ -3,6 +3,7 @@
 - Status: Proposed (Phase 0)
 - Date: 2026-11-14
 - Requirements: C-007..C-011, C-021, C-030
+- Changed by: ADR 0004 (2026-12-25), steering is available
 
 ## Context
 
@@ -36,7 +37,7 @@ Every message has `type`, `protocol` (always `"gt7.inputs.v1"`) and
 | `collectorVersion` | string | `main.version` (`dev` for local builds) |
 | `canonicalSchemaVersion` | integer | `telemetry.SchemaVersion` (1) |
 | `capabilities.brake` / `.throttle` | object | `{available:true, unit:"percent", min:0, max:100}` |
-| `capabilities.steering` | object | `{available:false, reason:"driver_steering_input_unverified"}` |
+| `capabilities.steering` | object | `{available:true, unit:"degrees", min:-900, max:900, neutral:0, positive:"left", provenance:"in_game_steering_wheel"}` (ADR 0004). Collectors up to v1.0.0 send `{available:false, reason:"driver_steering_input_unverified"}` |
 | `status` | string | `waiting_for_source` \| `source_live` \| `source_stale` at connect time |
 
 **`sample`**: one per canonical frame delivered to this client.
@@ -51,7 +52,7 @@ Every message has `type`, `protocol` (always `"gt7.inputs.v1"`) and
 | `droppedSincePrevious` | integer | samples discarded from **this client's** queue since the previous sample sent to this client |
 | `inputs.brake` | number \| null | canonical `Brake` (0..100 percent, GT7 raw/2.55), no transform/smoothing |
 | `inputs.throttle` | number \| null | canonical `Throttle`, same rules |
-| `inputs.steering` | null | always `null` in v1 |
+| `inputs.steering` | number \| null | canonical `steering_wheel_angle_deg`: degrees, 0 = centred, + = left; the in-game steering wheel (ADR 0004). Always `null` up to v1.0.0 |
 
 **`status`**: per-connection source state change.
 
@@ -144,14 +145,16 @@ real hub runs, as `testdata/v1/transcripts/*.jsonl`.
 
 ### Rules
 
-1. **No fabricated steering.** `inputs.steering` is `null` and
-   `capabilities.steering.available` is `false`. Never `0`. No canonical
-   field (`wheel_rotation`, `steering_angular_velocity`,
-   `wheel_steering_angle_front_*`, yaw, angular velocity) may populate it. A
-   future verified source is an additive capability with unit, range, neutral
-   point and provenance, plus new fixtures.
+1. **No fabricated steering.** `inputs.steering` comes only from the canonical
+   `steering_wheel_angle_deg`, and is `null` when that is unset. Never `0` for
+   "no reading"; `0` means centred. No other field (`wheel_rotation`,
+   `steering_angular_velocity`, `wheel_steering_angle_front_*`, yaw, angular
+   velocity) may populate it directly. It is the angle of the in-game steering
+   wheel: the driver's hands with a steering wheel, not with a controller
+   (ADR 0004).
 2. **Invalid values are nulled, not clamped.** If `Brake` or `Throttle` is
-   NaN, +/-Inf or outside `[0, 100]`, that channel is sent as `null` and a
+   NaN, +/-Inf or outside `[0, 100]`, or steering is NaN, +/-Inf or outside
+   `[-900, 900]`, that channel is sent as `null` and a
    server-side `invalid_inputs` counter increments. Consumers must treat
    `null` as "no reading", never as `0`. (The current decoder cannot produce
    such values; this is a defensive guard.)
@@ -177,10 +180,10 @@ real hub runs, as `testdata/v1/transcripts/*.jsonl`.
    states and messages with an unknown `type`. Removing or changing a
    field's meaning requires `gt7.inputs.v2`. Consumers reject any message
    whose `protocol` is not `gt7.inputs.v1`. `schema.json` is the collector's
-   conformance test for what it emits today (it pins
-   `steering.available` to `false`); consumers should apply the rules above
-   rather than hard-failing on full schema validation, so that a future
-   additive capability (e.g. verified steering) is not a breaking change.
+   conformance test for what it emits, plus the steering-unavailable `hello` of
+   collectors up to v1.0.0; consumers should apply the rules above rather than
+   hard-failing on full schema validation, so that an additive capability (as
+   steering was in ADR 0004) is not a breaking change.
 7. **Encoding.** Compact JSON, one message per text frame, no compression
    (`permessage-deflate` disabled). Float32 values are encoded with
    float32 shortest-round-trip formatting (e.g. `74.5098`); integral values
@@ -195,9 +198,9 @@ real hub runs, as `testdata/v1/transcripts/*.jsonl`.
 10. **`hello.status`** is a closed enum in v1; `status.state` is open
     (consumers ignore unknown states).
 
-Fixture note: `hello.no-steering.json` is a `hello` sent while the source is
-stale. Its name is kept for the trainer's "steering unavailable" test case;
-every v1 `hello` advertises steering as unavailable.
+Fixture note: `hello.no-steering.json` is the `hello` of collectors up to
+v1.0.0, which advertise steering as unavailable. Consumers must accept both
+forms.
 
 ### Close codes
 
@@ -214,7 +217,9 @@ Pre-upgrade rejections are plain HTTP responses (ADR 0003).
 
 - The trainer is isolated from GT7 decode changes and protobuf churn.
 - Roughly 250-300 bytes per sample; ~60 Hz -> ~18 KB/s per client.
-- Steering-dependent drills must be disabled by the trainer in v1.
+- Steering-dependent drills must be disabled by the trainer when
+  `capabilities.steering.available` is `false`, and the trainer must ask whether
+  the user drives with a steering wheel (ADR 0004).
 
 ## Alternatives rejected
 

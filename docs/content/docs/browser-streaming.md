@@ -3,13 +3,14 @@ title: Browser streaming
 weight: 5
 ---
 
-The collector can optionally serve live driver inputs (brake and throttle) to a
-browser over a read-only WebSocket. Nothing is bound and nothing changes unless
+The collector can optionally serve live driver inputs (brake, throttle and
+steering) to a browser over a read-only WebSocket. Nothing is bound and nothing changes unless
 you pass `--ws-listen`. The contract is `gt7.inputs.v1`; the design is recorded
-in three ADRs:
+in four ADRs:
 [0001 sink architecture](https://github.com/arush-sal/gt7-telemetry-collector/blob/master/docs/adr/0001-optional-websocket-browser-sink.md),
-[0002 input contract](https://github.com/arush-sal/gt7-telemetry-collector/blob/master/docs/adr/0002-browser-input-contract-v1.md) and
-[0003 threat model](https://github.com/arush-sal/gt7-telemetry-collector/blob/master/docs/adr/0003-websocket-threat-model.md).
+[0002 input contract](https://github.com/arush-sal/gt7-telemetry-collector/blob/master/docs/adr/0002-browser-input-contract-v1.md),
+[0003 threat model](https://github.com/arush-sal/gt7-telemetry-collector/blob/master/docs/adr/0003-websocket-threat-model.md) and
+[0004 steering angle](https://github.com/arush-sal/gt7-telemetry-collector/blob/master/docs/adr/0004-steering-wheel-angle.md).
 
 {{< callout type="warning" >}}
 Live PS5 behaviour and every browser behaviour on this page (Local Network
@@ -74,6 +75,7 @@ ws.onmessage = (e) => {
   if (m.type === "sample") {
     const seq = BigInt(m.sequence);           // sequence is a string
     // m.inputs.brake / m.inputs.throttle: percent 0..100, or null (no reading)
+    // m.inputs.steering: degrees, 0 = centred, + = left, or null (no reading)
   }
 };
 ```
@@ -94,7 +96,7 @@ compression. Every message has `type`, `protocol` (`"gt7.inputs.v1"`) and
 | `collectorVersion` | string | Collector build version (`dev` for local builds). |
 | `canonicalSchemaVersion` | integer | Canonical protobuf schema version. |
 | `capabilities.brake`, `.throttle` | object | `{available:true, unit:"percent", min:0, max:100}`. |
-| `capabilities.steering` | object | `{available:false, reason:"driver_steering_input_unverified"}`. |
+| `capabilities.steering` | object | `{available:true, unit:"degrees", min:-900, max:900, neutral:0, positive:"left", provenance:"in_game_steering_wheel"}`. Collectors up to v1.0.0 send `{available:false, reason:"driver_steering_input_unverified"}`; accept both. |
 | `status` | string | `waiting_for_source`, `source_live` or `source_stale` at connect time. |
 
 ### `sample` (one per canonical frame delivered to this client)
@@ -108,11 +110,29 @@ compression. Every message has `type`, `protocol` (`"gt7.inputs.v1"`) and
 | `sourceGap` | boolean | GT7 package id discontinuity: loss upstream of the collector. |
 | `droppedSincePrevious` | integer | Samples lost inside the collector for this client since the previous sample sent to it. |
 | `inputs.brake`, `inputs.throttle` | number or null | Percent 0..100, no smoothing. `null` means no reading, never 0. |
-| `inputs.steering` | null | Always `null` in v1. |
+| `inputs.steering` | number or null | Degrees, 0 = centred, + = left. `null` means no reading, never 0. |
 
-Steering is unavailable: no canonical field is a verified driver steering
-input. Only brake and throttle are transmitted. Invalid values (NaN, Inf or
-outside 0..100) are sent as `null`, not clamped.
+Invalid values (NaN, Inf or outside the channel's `min`..`max`) are sent as
+`null`, not clamped.
+
+#### What `inputs.steering` means
+
+It is the angle of GT7's **in-game** steering wheel. With a steering wheel it
+follows the driver's hands. With a controller it does **not** follow the stick.
+Telemetry does not say which one is in use, so ask the user.
+
+- It is `null` while loading, with no car, and past 170 degrees until the wheel has
+  turned through 90 to 170 degrees since the last load or car change.
+- Past 170 degrees it is an estimate from the front-wheel angles.
+- `min` and `max` only bound broken values. The estimate reached about 450 degrees
+  at full lock in the three cars that got there; do not scale an axis to 900.
+- The value stops where the in-game wheel stops. A real wheel with more rotation
+  can keep turning while the value stays flat.
+- Verified with one steering wheel in one session. Not verified: other steering
+  wheels, steering assists, and exact angles past 180 degrees.
+
+[ADR 0004](https://github.com/arush-sal/gt7-telemetry-collector/blob/master/docs/adr/0004-steering-wheel-angle.md)
+has the method and the measurements.
 
 ### `status` (per-connection source state change)
 
@@ -172,8 +192,8 @@ Other paths return 404. `GET /healthz` returns `200 {"status":"ok"}` with
 
 - Consumers ignore unknown fields, unknown `status` states and unknown message
   `type`, and reject any `protocol` other than `gt7.inputs.v1`.
-- Removing a field or changing its meaning requires `gt7.inputs.v2`. A verified
-  steering source would be an additive capability with new fixtures.
+- Removing a field or changing its meaning requires `gt7.inputs.v2`. Steering
+  was added to v1 as an additive capability.
 - The collector owns the contract. JSON Schema, valid and invalid fixtures and
   recorded stream transcripts live in
   [`browserstream/testdata/v1/`](https://github.com/arush-sal/gt7-telemetry-collector/tree/master/browserstream/testdata/v1).

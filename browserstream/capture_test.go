@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -153,6 +154,7 @@ func TestRealCapturesProject(t *testing.T) {
 			sch := compileSchema(t)
 			n := 0
 			var last []byte
+			var maxSteering float64
 			p := ingest.NewPipeline(nil, pubFunc(func(f *telemetryv1.TelemetryFrame) {
 				n++
 				s, inv, err := Project(fixSession, f, 0)
@@ -170,10 +172,15 @@ func TestRealCapturesProject(t *testing.T) {
 				if s.PackageID != f.PackageId {
 					t.Fatalf("frame %d: packageId %d, want %d", f.Sequence, s.PackageID, f.PackageId)
 				}
-				b := mustMarshal(t, s)
-				if !bytes.Contains(b, []byte(`"steering":null`)) {
-					t.Fatalf("frame %d: steering not null: %s", f.Sequence, b)
+				// No capture starts past 170 deg, so only loading and no car leave steering empty.
+				st := s.Inputs.Steering
+				if noReading := f.CarId == 0 || f.IsLoading; (st == nil) != noReading {
+					t.Fatalf("frame %d: steering %v with car %d, loading %v", f.Sequence, st, f.CarId, f.IsLoading)
 				}
+				if st != nil {
+					maxSteering = max(maxSteering, math.Abs(float64(*st)))
+				}
+				b := mustMarshal(t, s)
 				if n == 1 || n%97 == 0 {
 					if err := validateBytes(t, sch, b); err != nil {
 						t.Fatalf("frame %d fails schema: %v\n%s", f.Sequence, err, b)
@@ -189,7 +196,10 @@ func TestRealCapturesProject(t *testing.T) {
 			if c.Valid == 0 || c.Valid != packets || c.Published != uint64(n) {
 				t.Fatalf("counters %+v, published %d, packets %d", c, n, packets)
 			}
-			t.Logf("%d frames, counters %+v", n, c)
+			if maxSteering > 460 { // full lock is 450; the rest is estimation error
+				t.Errorf("steering reached %.1f deg", maxSteering)
+			}
+			t.Logf("%d frames, max steering %.1f deg, counters %+v", n, maxSteering, c)
 		})
 		total++
 	}

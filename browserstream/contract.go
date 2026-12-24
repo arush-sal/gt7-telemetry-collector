@@ -28,7 +28,7 @@ const (
 	StateStale SourceState = "source_stale"
 )
 
-// Status reasons and capability reasons.
+// Status reasons.
 const (
 	// ReasonFirstFrame accompanies the first live status after waiting.
 	ReasonFirstFrame = "first_frame"
@@ -36,8 +36,6 @@ const (
 	ReasonResumed = "source_resumed"
 	// ReasonStaleTimeout accompanies a stale status.
 	ReasonStaleTimeout = "no_accepted_frames_within_timeout"
-	// ReasonSteeringUnverified explains why steering is unavailable in v1.
-	ReasonSteeringUnverified = "driver_steering_input_unverified"
 )
 
 // Hello is the first message on every connection.
@@ -53,9 +51,9 @@ type Hello struct {
 
 // Capabilities advertises which inputs the stream carries.
 type Capabilities struct {
-	Brake    RangeCapability       `json:"brake"`
-	Throttle RangeCapability       `json:"throttle"`
-	Steering UnavailableCapability `json:"steering"`
+	Brake    RangeCapability    `json:"brake"`
+	Throttle RangeCapability    `json:"throttle"`
+	Steering SteeringCapability `json:"steering"`
 }
 
 // RangeCapability describes an available ranged input.
@@ -66,10 +64,20 @@ type RangeCapability struct {
 	Max       int    `json:"max"`
 }
 
-// UnavailableCapability describes an input that is not provided.
-type UnavailableCapability struct {
+// SteeringCapability describes the steering input. Min and Max bound every value; they are not the
+// car's full lock.
+type SteeringCapability struct {
 	Available bool   `json:"available"`
-	Reason    string `json:"reason"`
+	Unit      string `json:"unit"`
+	Min       int    `json:"min"`
+	Max       int    `json:"max"`
+	// Neutral is the value with the wheel centred.
+	Neutral int `json:"neutral"`
+	// Positive is the direction of positive values.
+	Positive string `json:"positive"`
+	// Provenance says what is measured: GT7's in-game steering wheel. That is the driver's hands with
+	// a steering wheel, not with a controller, and telemetry does not say which is in use.
+	Provenance string `json:"provenance"`
 }
 
 // NewHello builds the hello message for a new connection.
@@ -84,7 +92,15 @@ func NewHello(sessionID, collectorVersion string, status SourceState) Hello {
 		Capabilities: Capabilities{
 			Brake:    pct,
 			Throttle: pct,
-			Steering: UnavailableCapability{Available: false, Reason: ReasonSteeringUnverified},
+			Steering: SteeringCapability{
+				Available:  true,
+				Unit:       "degrees",
+				Min:        -telemetry.MaxSteeringWheelAngle,
+				Max:        telemetry.MaxSteeringWheelAngle,
+				Neutral:    0,
+				Positive:   "left",
+				Provenance: "in_game_steering_wheel",
+			},
 		},
 		Status: status,
 	}
@@ -106,27 +122,14 @@ type Sample struct {
 
 // Inputs are the driver inputs. A nil pointer encodes as JSON null ("no reading").
 type Inputs struct {
-	Brake    *float32         `json:"brake"`
-	Throttle *float32         `json:"throttle"`
-	Steering unavailableValue `json:"steering"`
+	Brake    *float32 `json:"brake"`
+	Throttle *float32 `json:"throttle"`
+	Steering *float32 `json:"steering"`
 }
 
-// unavailableValue always encodes as null, so steering can never carry a number.
-type unavailableValue struct{}
-
-// MarshalJSON always returns null.
-func (unavailableValue) MarshalJSON() ([]byte, error) { return []byte("null"), nil }
-
-// UnmarshalJSON accepts only null, so a steering number can never be decoded either.
-func (*unavailableValue) UnmarshalJSON(b []byte) error {
-	if string(b) != "null" {
-		return errors.New("browserstream: steering must be null in gt7.inputs.v1")
-	}
-	return nil
-}
-
-// Project maps a canonical frame to a Sample. It reads only metadata, Brake and Throttle. Brake or
-// Throttle that is non-finite or outside [0,100] becomes nil (never clamped) and counts in invalid.
+// Project maps a canonical frame to a Sample. It reads only metadata, Brake, Throttle and
+// SteeringWheelAngleDeg. A value that is non-finite or outside its capability's range becomes nil
+// (never clamped) and counts in invalid. An unset steering angle is nil and does not count.
 //
 // It returns an error only for a nil frame or a missing/invalid RecvTimestamp. On error the caller
 // should drop the frame and count it; no Sample is produced.
@@ -143,10 +146,15 @@ func Project(sessionID string, f *telemetryv1.TelemetryFrame, droppedSincePrevio
 	default:
 		src = "UNSPECIFIED"
 	}
-	b, bad := percent(f.Brake)
+	b, bad := inRange(f.Brake, 0, 100)
 	invalid += bad
-	t, bad := percent(f.Throttle)
+	t, bad := inRange(f.Throttle, 0, 100)
 	invalid += bad
+	var st *float32
+	if f.SteeringWheelAngleDeg != nil {
+		st, bad = inRange(*f.SteeringWheelAngleDeg, -telemetry.MaxSteeringWheelAngle, telemetry.MaxSteeringWheelAngle)
+		invalid += bad
+	}
 	return Sample{
 		Type:                 "sample",
 		Protocol:             Protocol,
@@ -157,14 +165,14 @@ func Project(sessionID string, f *telemetryv1.TelemetryFrame, droppedSincePrevio
 		RecvTimestamp:        f.RecvTimestamp.AsTime().UTC().Format(time.RFC3339Nano),
 		SourceGap:            f.Gap,
 		DroppedSincePrevious: droppedSincePrevious,
-		Inputs:               Inputs{Brake: b, Throttle: t},
+		Inputs:               Inputs{Brake: b, Throttle: t, Steering: st},
 	}, invalid, nil
 }
 
-// percent returns v unchanged when finite and within [0,100]. Negative zero is normalised to 0
+// inRange returns v unchanged when finite and within [lo,hi]. Negative zero is normalised to 0
 // because encoding/json would emit "-0"; it is the same value, only the sign bit differs.
-func percent(v float32) (*float32, int) {
-	if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) || v < 0 || v > 100 {
+func inRange(v, lo, hi float32) (*float32, int) {
+	if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) || v < lo || v > hi {
 		return nil, 1
 	}
 	if v == 0 {

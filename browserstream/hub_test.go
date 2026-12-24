@@ -341,7 +341,7 @@ var scenarios = map[string]scenario{
 		var lines [][]byte
 		record(t, cn, &lines, 1)
 		for s := uint64(2); s <= 4; s++ {
-			h.Publish(frame(s, float32(s)*10, 100))
+			h.Publish(steered(frame(s, float32(s)*10, 100), float32(s)*-45))
 		}
 		record(t, cn, &lines, 3)
 		return lines, h, cn

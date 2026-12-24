@@ -25,7 +25,7 @@ type HubStats struct {
 	Accepted       uint64 // clients ever registered (connections accepted by the hub)
 	Sent           uint64 // messages written successfully (hello, status and sample)
 	Dropped        uint64 // samples evicted from client queues (sum of per-client drops)
-	InvalidInputs  uint64 // brake/throttle values nulled by Project
+	InvalidInputs  uint64 // brake/throttle/steering values nulled by Project
 	ProjectErrors  uint64 // frames skipped because Project failed
 	SlowClosed     uint64 // writers closed because a write exceeded its deadline
 	StaleDiscarded uint64 // queued samples discarded on source_stale (seq <= staleAtSequence)

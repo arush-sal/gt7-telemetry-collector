@@ -40,6 +40,12 @@ func frame(seq uint64, brake, throttle float32) *telemetryv1.TelemetryFrame {
 	}
 }
 
+// steered sets the frame's steering wheel angle.
+func steered(f *telemetryv1.TelemetryFrame, deg float32) *telemetryv1.TelemetryFrame {
+	f.SteeringWheelAngleDeg = &deg
+	return f
+}
+
 func mustMarshal(t *testing.T, v any) []byte {
 	t.Helper()
 	b, err := json.Marshal(v)
@@ -115,6 +121,8 @@ func TestGoldenFixtures(t *testing.T) {
 			f.Source = telemetryv1.Source_SOURCE_REPLAY
 			return f
 		}(), 0},
+		"sample.steering.json":      {steered(frame(12345, b108, 0), -92.25), 0},
+		"sample.steering-zero.json": {steered(frame(12345, b108, 0), 0), 0}, // centred is a reading
 		"sample.unknown-field.json": {frame(12345, b108, 0), 0},
 	}
 	for name, c := range sampleCases {
@@ -135,7 +143,7 @@ func TestGoldenFixtures(t *testing.T) {
 		st   SourceState
 	}{
 		{"hello.live.json", StateLive},
-		{"hello.no-steering.json", StateStale},
+		{"hello.stale.json", StateStale},
 		{"hello.waiting.json", StateWaiting},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -276,26 +284,52 @@ func TestOverlapPreserved(t *testing.T) {
 	}
 }
 
-func TestSteeringAlwaysNull(t *testing.T) {
+// TestSteeringOnlyFromCanonicalAngle: without a canonical angle steering is null, whatever the raw
+// steering fields say.
+func TestSteeringOnlyFromCanonicalAngle(t *testing.T) {
 	f := frame(1, 10, 20)
 	f.WheelRotation = 3.14159
 	f.SteeringAngularVelocity = 2.71828
 	f.WheelSteeringAngleFrontLeft = 0.123457
 	f.WheelSteeringAngleFrontRight = 0.234568
-	s, _ := mustProject(t, f, 0)
+	s, inv := mustProject(t, f, 0)
 	out := string(mustMarshal(t, s))
-	if !strings.Contains(out, `"steering":null`) {
-		t.Errorf("steering not null: %s", out)
+	if !strings.Contains(out, `"steering":null`) || inv != 0 {
+		t.Errorf("want null and no invalid input, got invalid=%d: %s", inv, out)
 	}
 	for _, bad := range []string{"3.14159", "2.71828", "0.123457", "0.234568", "wheel", "rotation", "angular", "Angle"} {
 		if strings.Contains(out, bad) {
 			t.Errorf("output leaks %q: %s", bad, out)
 		}
 	}
-	h := asAny(t, NewHello(fixSession, fixVersion, StateLive))
-	st := h["capabilities"].(map[string]any)["steering"].(map[string]any)
-	if st["available"] != false || st["reason"] != ReasonSteeringUnverified {
-		t.Errorf("steering capability = %v", st)
+}
+
+func TestSteeringValues(t *testing.T) {
+	negz := float32(math.Copysign(0, -1))
+	for _, c := range []struct {
+		name    string
+		in      float32
+		want    string
+		invalid int
+	}{
+		{"left", 449.9, "449.9", 0},
+		{"right", -92.25, "-92.25", 0},
+		{"centre", 0, "0", 0},
+		{"negative zero", negz, "0", 0},
+		{"left bound", 900, "900", 0},
+		{"right bound", -900, "-900", 0},
+		{"over", 900.5, "null", 1},
+		{"under", -900.5, "null", 1},
+		{"nan", float32(math.NaN()), "null", 1},
+		{"-inf", float32(math.Inf(-1)), "null", 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, inv := mustProject(t, steered(frame(1, 10, 20), c.in), 0)
+			if out := string(mustMarshal(t, s)); inv != c.invalid || !strings.Contains(out, `"steering":`+c.want+"}") {
+				t.Errorf("invalid=%d, want %d and steering %s: %s", inv, c.invalid, c.want, out)
+			}
+			validate(t, s)
+		})
 	}
 }
 
@@ -588,19 +622,7 @@ func TestFullyPopulatedFrameKeys(t *testing.T) {
 	if got := keys(sm["inputs"].(map[string]any)); !reflect.DeepEqual(got, []string{"brake", "steering", "throttle"}) {
 		t.Errorf("inputs keys %v", got)
 	}
-	if out := string(mustMarshal(t, s)); strings.Contains(out, "7.5") {
-		t.Errorf("leaked field value: %s", out)
-	}
-}
-
-func TestSteeringRejectsNonNull(t *testing.T) {
-	var in Inputs
-	if err := json.Unmarshal([]byte(`{"brake":1,"throttle":2,"steering":null}`), &in); err != nil {
-		t.Fatalf("null steering: %v", err)
-	}
-	for _, bad := range []string{`0`, `1.5`, `"x"`, `{}`} {
-		if err := json.Unmarshal([]byte(`{"steering":`+bad+`}`), &in); err == nil {
-			t.Errorf("steering %s accepted", bad)
-		}
+	if out := string(mustMarshal(t, s)); strings.Count(out, "7.5") != 1 || !strings.Contains(out, `"steering":7.5`) {
+		t.Errorf("want 7.5 in steering only: %s", out)
 	}
 }

@@ -79,10 +79,10 @@ defensible from these numbers. **Phase 2 gate (proposed):**
 |---|---|---|---|---|
 | Brake | `brake` (float, 0-100) | byte / 2.55 (`protocol/decode.go:49`) | golden fixtures (only one non-zero sample: 6.666667 in `packet_03`) | **Exposed**; range confirmed by decode math; live released/partial/full sweep UNVERIFIED (C-028) |
 | Throttle | `throttle` (float, 0-100) | byte / 2.55 (`protocol/decode.go:48`) | golden fixtures span 0..100 | **Exposed**; live sweep UNVERIFIED (C-028) |
-| Driver steering input | none | - | no field identified | **Unavailable** (`driver_steering_input_unverified`) |
-| `wheel_rotation` | `wheel_rotation` | Format-C tail | proto: "unconfirmed" | Not exposed; may not be used as steering |
+| Driver steering input | `steering_wheel_angle_deg` | Format-C tail, `telemetry.SteeringWheel` | holds by eye on one steering wheel, 2026-12-25 (ADR 0004) | **Exposed**: in-game steering wheel angle; the driver's hands with a steering wheel, not with a controller |
+| `wheel_rotation` | `wheel_rotation` | Format-C tail | ADR 0004: in-game steering wheel, usually stops at 180 deg | Only through `steering_wheel_angle_deg` |
 | `steering_angular_velocity` | same | Format-C tail | proto: "unconfirmed" | Not exposed |
-| `wheel_steering_angle_front_left/right` | same | Format-C tail | proto: "CONFIRMED", vehicle front-wheel angle | Not exposed: vehicle output, not driver command |
+| `wheel_steering_angle_front_left/right` | same | Format-C tail | proto: "CONFIRMED", vehicle front-wheel angle | Only through `steering_wheel_angle_deg`, past 170 deg |
 | `throttle_filtered` | uint 0-255 | Format-C tail | proto: "CONFIRMED, tracks throttle trace" | Not exposed in v1 (redundant with `throttle`) |
 | `brake_filtered` | uint 0-255 | Format-C tail | proto: "unconfirmed, constant 0 in captures" | Not exposed |
 | Source | `source` | `Pipeline.Handle` hard-codes LIVE | code | CLI: always LIVE (correct). Library replay mislabels as LIVE (ADR 0001, needs approval) |
@@ -100,7 +100,7 @@ defensible from these numbers. **Phase 2 gate (proposed):**
 | C-005 | 4 | flag matrix: RTPS-only, WS-only, both, neither (exit 2) |
 | C-007, C-021 | 1 | `browserstream/testdata/v1` schema + fixtures; encoder golden tests |
 | C-008 | 1, 2 | projection test vs `ToCanonical` output from real fixtures |
-| C-009 | 1 | encoder never emits steering != null; schema `invalid/` cases |
+| C-009 | 1 | steering only from the canonical angle, `null` when unset; schema `invalid/` cases (encoder emitted only `null` before ADR 0004) |
 | C-010 | 1 | projection tests for timestamp, sequence, source, gap, sessionId |
 | C-011 | 2 | slow-client test: `droppedSincePrevious` sum equals that client's queue drops, excluding drops after the last delivered sample |
 | C-012, C-026 | 2, 3 | slow + fast client test, RTPS fake keeps rate; connect/disconnect loop with goroutine check |
@@ -136,7 +136,8 @@ run headless against a synthetic fixture sender (no PS5), see Phase 5.
 1. Browser LNA / mixed-content behavior (C-029): unverified.
 2. Source cadence and paused/menu behavior (C-028): unverified, so the
    `--ws-source-timeout` default of 2s is provisional.
-3. True driver steering (C-030): no candidate field; separate evidence track.
+3. Driver steering (C-030): available since ADR 0004 for steering wheels. Open:
+   other steering wheels, steering assists, exact angles past 180 deg.
 4. Library replay source labelling: needs an approved additive API.
 5. `TestUnixPublisher` path length inside worktrees: needs an approved
    test-only fix.
@@ -347,3 +348,15 @@ logged. **0 warn/error log lines** in the collector log.
   added to the Actions allowlist; rulesets `protect-master` (no deletion,
   no force-push) and `immutable-release-tags` (`refs/tags/v*`: no
   deletion, update or force-push).
+
+## Steering wheel angle (2026-12-25, ADR 0004)
+
+Live PS5 recording with a steering wheel (97,721 format-C frames, cars 1537,
+2108 and 3449), replayed through `ingest.Pipeline`, plus the 22 older captures.
+Results and limits are in
+[ADR 0004](0004-steering-wheel-angle.md).
+
+- No capture has a missing reading with a car and not loading.
+- Largest angle: 451.0 deg in this recording, 451.5 deg in the older captures.
+- This closes "Driver steering (C-030): still null by design" above, for steering
+  wheels only.
