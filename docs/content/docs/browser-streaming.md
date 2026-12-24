@@ -125,11 +125,12 @@ Telemetry does not say which one is in use, so ask the user.
   turned through 90 to 170 degrees since the last load or car change.
 - Past 170 degrees it is an estimate from the front-wheel angles.
 - `min` and `max` only bound broken values. The estimate reached about 450 degrees
-  at full lock in the three cars that got there; do not scale an axis to 900.
-- The value stops where the in-game wheel stops. A real wheel with more rotation
-  can keep turning while the value stays flat.
-- Verified with one steering wheel in one session. Not verified: other steering
-  wheels, steering assists, and exact angles past 180 degrees.
+  at full lock in the four cars that got there; do not scale an axis to 900.
+- The value stops where the in-game wheel stops, at about 450 degrees to each side.
+  A real wheel with more rotation can keep turning while the value stays flat.
+- Verified with one steering wheel in one session, by eye, up to 360 degrees. Not
+  verified: other steering wheels, steering assists, and angles past 180 degrees
+  while moving.
 
 [ADR 0004](https://github.com/arush-sal/gt7-telemetry-collector/blob/master/docs/adr/0004-steering-wheel-angle.md)
 has the method and the measurements.

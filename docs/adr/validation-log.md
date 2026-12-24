@@ -137,7 +137,7 @@ run headless against a synthetic fixture sender (no PS5), see Phase 5.
 2. Source cadence and paused/menu behavior (C-028): unverified, so the
    `--ws-source-timeout` default of 2s is provisional.
 3. Driver steering (C-030): available since ADR 0004 for steering wheels. Open:
-   other steering wheels, steering assists, exact angles past 180 deg.
+   other steering wheels, steering assists, angles past 180 deg while moving.
 4. Library replay source labelling: needs an approved additive API.
 5. `TestUnixPublisher` path length inside worktrees: needs an approved
    test-only fix.
@@ -351,12 +351,17 @@ logged. **0 warn/error log lines** in the collector log.
 
 ## Steering wheel angle (2026-12-25, ADR 0004)
 
-Live PS5 recording with a steering wheel (97,721 format-C frames, cars 1537,
+Live PS5 recording with a steering wheel (161,372 format-C frames, cars 1537,
 2108 and 3449), replayed through `ingest.Pipeline`, plus the 22 older captures.
 Results and limits are in
 [ADR 0004](0004-steering-wheel-angle.md).
 
 - No capture has a missing reading with a car and not loading.
 - Largest angle: 451.0 deg in this recording, 451.5 deg in the older captures.
+- Lock to lock, parked, car 3449, marks by eye: 180 deg reads about 178 on both
+  sides, 360 deg reads 353 to 357, and the end stop reads 450.0 on both sides. The
+  wheel base turns to 540 deg, so its last 90 deg are not in telemetry.
+- The v0.3.3 trainer client read 40 s of this recording from the branch build with no
+  error (reported by the supervising session).
 - This closes "Driver steering (C-030): still null by design" above, for steering
   wheels only.

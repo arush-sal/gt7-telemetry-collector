@@ -52,15 +52,16 @@ as `null` and not clamped. They are not the car's full lock.
 
 ## Evidence
 
-The 2026-12-25 recording (97,721 frames, three cars) and 22 older captures.
+The 2026-12-25 recording (161,372 frames, three cars) and 22 older captures.
 
 | Check | Result |
 |---|---|
 | About 90 deg held by eye, parked (car 1537) | reads 88 to 122 |
 | About 180 deg held by eye, parked (car 2108) | reads 177 to 180 |
+| Lock to lock, stopping at quarter-turn marks by eye, parked (car 3449) | 180 reads about 178 on both sides; 360 reads about 357 left and 353 to 356 right; the end stop reads 450.0 on both sides, flat for about 4 s |
 | About 90 deg held by eye, moving (car 2108) | median 85 at 30-50 km/h, 82 at 50-75, 83 at 100-130 |
 | Direction | + = left in the holds; four clockwise-track captures average negative and Interlagos (anticlockwise) positive |
-| Full lock, estimated with each car's median ratio | car 1537: 450.7 left, 449.3 right; car 2108: 449.9 left; car 396: 448.7 right |
+| Full lock, estimated with each car's median ratio | car 1537: 450.7 left, 449.3 right; car 2108: 449.9 left; car 3449: 450.0 on both sides; car 396: 448.7 right |
 | `wheel_rotation` against the estimate, 170 deg to its stop | at most 0.3 deg apart, except in the two captures below |
 | Missing readings with a car and not loading | none in any capture |
 
@@ -79,11 +80,13 @@ Things that shaped the method:
 ## Limits
 
 - Verified with one steering wheel in one session, with holds by eye.
-- **Not verified:** other steering wheels, steering assists, and exact angles past
-  180 deg. Past 170 deg the value is an estimate.
-- The value stops where the in-game wheel stops, at about 450 deg to each side in the
-  captures. A real wheel with more rotation can keep turning while the value stays
-  flat. This is inferred from the 540 deg of the wheel base above, not measured.
+- Past 170 deg the value is an estimate. It was checked by eye at 360 deg, parked, in
+  one car. There was no separate hold between 360 deg and the end stop.
+- **Not verified:** other steering wheels, steering assists, and angles past 180 deg
+  while moving.
+- The value stops where the in-game wheel stops, at 450 deg to each side. A real wheel
+  with more rotation can keep turning while the value stays flat: the wheel base above
+  turns to 540 deg, and the recording stays at 450.
 - With a controller the value was reported to lag the stick by about 0.5 s and to
   respond less at speed. This was not measured again for this ADR.
 - For up to about 6 frames (0.1 s) after loading ends, the value can still be the
