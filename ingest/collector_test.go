@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -181,5 +182,28 @@ func TestPipelineWithSourceReplay(t *testing.T) {
 	p := NewPipeline(nil, pub, WithSource(telemetryv1.Source_SOURCE_REPLAY))
 	if got := firstFrameSource(t, p, pub); got != telemetryv1.Source_SOURCE_REPLAY {
 		t.Fatalf("source %v, want SOURCE_REPLAY", got)
+	}
+}
+
+// TestPipelineSteeringWheelAngle checks that every published frame carries the angle: a reading on
+// format C, unset (not 0) on format A, which does not have the fields.
+func TestPipelineSteeringWheelAngle(t *testing.T) {
+	pub := &fakePub{}
+	p := NewPipeline(nil, pub)
+	p.Handle(readFix(t, "packet_c_00.bin"), time.Unix(0, 0))
+	p.Handle(readFix(t, "packet_00.bin"), time.Unix(1, 0))
+	if len(pub.frames) != 2 {
+		t.Fatalf("published %d frames, want 2", len(pub.frames))
+	}
+	c, a := pub.frames[0], pub.frames[1]
+	if c.SteeringWheelAngleDeg == nil {
+		t.Fatal("format C: no steering wheel angle")
+	}
+	want := float64(c.WheelRotation) * 180 / math.Pi
+	if got := float64(*c.SteeringWheelAngleDeg); math.Abs(got-want) > 1e-4 || got >= 0 {
+		t.Errorf("format C: angle %v, want %v (turning right, negative)", got, want)
+	}
+	if a.SteeringWheelAngleDeg != nil {
+		t.Errorf("format A: angle %v, want unset", *a.SteeringWheelAngleDeg)
 	}
 }

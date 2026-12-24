@@ -133,7 +133,7 @@ message TelemetryFrame {
   // code-table sources). Per-field confidence noted below: CONFIRMED = matched against ground
   // truth or a known real-world constant; unconfirmed = plausible/consistent but not
   // independently verified; unknown = meaning not identified at all. ---
-  float wheel_rotation = 87;                        // rad; unconfirmed (read exactly pi during peak steering, possibly coincidental)
+  float wheel_rotation = 87;                        // rad, + = left; in-game steering wheel; CONFIRMED on one wheel, but usually stops at pi (use steering_wheel_angle_deg)
   float steering_angular_velocity = 88;              // rad/s; unconfirmed
   float sway = 89;                                   // X-axis acceleration; unconfirmed
   float heave = 90;                                  // Y-axis acceleration; unconfirmed
@@ -154,6 +154,14 @@ message TelemetryFrame {
   float wheel_steering_angle_front_right = 105;      // rad, front wheels only; CONFIRMED
   float wheel_base = 106;                            // m; CONFIRMED against a known real-world wheelbase
   string car_category = 107;                         // ASCII category code, trimmed at first NUL (e.g. "GRN"); CONFIRMED
+
+  // --- Derived by the collector ---
+  // Angle of GT7's in-game steering wheel in degrees: 0 = centred, + = left. Unset means no reading
+  // (loading, no car, a packet format without the fields, or past 170 deg before the car's steering
+  // ratio is known); it is never 0 for that. It equals the driver's hands with a steering wheel, NOT
+  // with a controller, and telemetry does not say which is in use. Past 170 deg it is estimated from
+  // the front-wheel angles. See docs/adr/0004-steering-wheel-angle.md.
+  optional float steering_wheel_angle_deg = 108;
 }
 
 // Ack is returned once by the RTPS when the collector's telemetry stream ends.

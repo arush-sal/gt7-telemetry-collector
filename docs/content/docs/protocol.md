@@ -40,6 +40,10 @@ with fields such as wheel rotation, sway/heave/surge, surface type, wheel
 steering angle, wheel base and car category. Some tail fields are marked
 medium-confidence or unknown in the source.
 
+Wheel rotation is the in-game steering wheel and usually stops at 180 degrees.
+The canonical field `steering_wheel_angle_deg` continues past that; see
+[ADR 0004](https://github.com/arush-sal/gt7-telemetry-collector/blob/master/docs/adr/0004-steering-wheel-angle.md).
+
 ## Encryption
 
 Packets are encrypted with Salsa20 under a fixed 32-byte key: the first 32 bytes

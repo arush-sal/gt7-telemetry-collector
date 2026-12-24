@@ -165,9 +165,10 @@ const (
 	// actual wheelbase); MED = plausible and internally consistent but not independently confirmed;
 	// UNCONFIRMED = read-but-untested (e.g. always 0 in our capture, which is also consistent with
 	// the car/situation never exercising the field); UNKNOWN = meaning not identified at all.
-	offWheelRotation = 0x128 // float32, rad. MED: read exactly pi during peak steering in our
-	// capture, which is suspicious (could be coincidence, not confirmation) — treat as unconfirmed
-	// in spirit despite the exact match.
+	offWheelRotation = 0x128 // float32, rad, + = left. HIGH: GT7's in-game steering wheel. It matched
+	// angles held by eye on a real steering wheel (2026-12-25, one wheel, two cars), but does not
+	// follow the stick of a controller. It usually stops at exactly pi while the front wheels keep
+	// turning; telemetry.SteeringWheel continues past that. See docs/adr/0004-steering-wheel-angle.md.
 	offSteeringAngularVelocity = 0x12C // float32, rad/s. MED (reverse-engineered; not independently confirmed).
 	offSway                    = 0x130 // float32, X-axis acceleration. MED (reverse-engineered).
 	offHeave                   = 0x134 // float32, Y-axis acceleration. MED (reverse-engineered).

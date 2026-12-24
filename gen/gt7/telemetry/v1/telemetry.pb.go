@@ -182,7 +182,7 @@ type TelemetryFrame struct {
 	// code-table sources). Per-field confidence noted below: CONFIRMED = matched against ground
 	// truth or a known real-world constant; unconfirmed = plausible/consistent but not
 	// independently verified; unknown = meaning not identified at all. ---
-	WheelRotation                float32 `protobuf:"fixed32,87,opt,name=wheel_rotation,json=wheelRotation,proto3" json:"wheel_rotation,omitempty"`                                                     // rad; unconfirmed (read exactly pi during peak steering, possibly coincidental)
+	WheelRotation                float32 `protobuf:"fixed32,87,opt,name=wheel_rotation,json=wheelRotation,proto3" json:"wheel_rotation,omitempty"`                                                     // rad, + = left; in-game steering wheel; CONFIRMED on one wheel, but usually stops at pi (use steering_wheel_angle_deg)
 	SteeringAngularVelocity      float32 `protobuf:"fixed32,88,opt,name=steering_angular_velocity,json=steeringAngularVelocity,proto3" json:"steering_angular_velocity,omitempty"`                     // rad/s; unconfirmed
 	Sway                         float32 `protobuf:"fixed32,89,opt,name=sway,proto3" json:"sway,omitempty"`                                                                                            // X-axis acceleration; unconfirmed
 	Heave                        float32 `protobuf:"fixed32,90,opt,name=heave,proto3" json:"heave,omitempty"`                                                                                          // Y-axis acceleration; unconfirmed
@@ -203,8 +203,15 @@ type TelemetryFrame struct {
 	WheelSteeringAngleFrontRight float32 `protobuf:"fixed32,105,opt,name=wheel_steering_angle_front_right,json=wheelSteeringAngleFrontRight,proto3" json:"wheel_steering_angle_front_right,omitempty"` // rad, front wheels only; CONFIRMED
 	WheelBase                    float32 `protobuf:"fixed32,106,opt,name=wheel_base,json=wheelBase,proto3" json:"wheel_base,omitempty"`                                                                // m; CONFIRMED against a known real-world wheelbase
 	CarCategory                  string  `protobuf:"bytes,107,opt,name=car_category,json=carCategory,proto3" json:"car_category,omitempty"`                                                            // ASCII category code, trimmed at first NUL (e.g. "GRN"); CONFIRMED
-	unknownFields                protoimpl.UnknownFields
-	sizeCache                    protoimpl.SizeCache
+	// --- Derived by the collector ---
+	// Angle of GT7's in-game steering wheel in degrees: 0 = centred, + = left. Unset means no reading
+	// (loading, no car, a packet format without the fields, or past 170 deg before the car's steering
+	// ratio is known); it is never 0 for that. It equals the driver's hands with a steering wheel, NOT
+	// with a controller, and telemetry does not say which is in use. Past 170 deg it is estimated from
+	// the front-wheel angles. See docs/adr/0004-steering-wheel-angle.md.
+	SteeringWheelAngleDeg *float32 `protobuf:"fixed32,108,opt,name=steering_wheel_angle_deg,json=steeringWheelAngleDeg,proto3,oneof" json:"steering_wheel_angle_deg,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *TelemetryFrame) Reset() {
@@ -986,6 +993,13 @@ func (x *TelemetryFrame) GetCarCategory() string {
 	return ""
 }
 
+func (x *TelemetryFrame) GetSteeringWheelAngleDeg() float32 {
+	if x != nil && x.SteeringWheelAngleDeg != nil {
+		return *x.SteeringWheelAngleDeg
+	}
+	return 0
+}
+
 // Ack is returned once by the RTPS when the collector's telemetry stream ends.
 type Ack struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
@@ -1035,7 +1049,7 @@ var File_gt7_telemetry_v1_telemetry_proto protoreflect.FileDescriptor
 
 const file_gt7_telemetry_v1_telemetry_proto_rawDesc = "" +
 	"\n" +
-	" gt7/telemetry/v1/telemetry.proto\x12\x10gt7.telemetry.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdd\x1e\n" +
+	" gt7/telemetry/v1/telemetry.proto\x12\x10gt7.telemetry.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb8\x1f\n" +
 	"\x0eTelemetryFrame\x12A\n" +
 	"\x0erecv_timestamp\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\rrecvTimestamp\x12\x1a\n" +
 	"\bsequence\x18\x02 \x01(\x04R\bsequence\x12\x10\n" +
@@ -1163,7 +1177,9 @@ const file_gt7_telemetry_v1_telemetry_proto_rawDesc = "" +
 	" wheel_steering_angle_front_right\x18i \x01(\x02R\x1cwheelSteeringAngleFrontRight\x12\x1d\n" +
 	"\n" +
 	"wheel_base\x18j \x01(\x02R\twheelBase\x12!\n" +
-	"\fcar_category\x18k \x01(\tR\vcarCategory\".\n" +
+	"\fcar_category\x18k \x01(\tR\vcarCategory\x12<\n" +
+	"\x18steering_wheel_angle_deg\x18l \x01(\x02H\x00R\x15steeringWheelAngleDeg\x88\x01\x01B\x1b\n" +
+	"\x19_steering_wheel_angle_deg\".\n" +
 	"\x03Ack\x12'\n" +
 	"\x0fframes_received\x18\x01 \x01(\x04R\x0eframesReceived*D\n" +
 	"\x06Source\x12\x16\n" +
@@ -1214,6 +1230,7 @@ func file_gt7_telemetry_v1_telemetry_proto_init() {
 	if File_gt7_telemetry_v1_telemetry_proto != nil {
 		return
 	}
+	file_gt7_telemetry_v1_telemetry_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

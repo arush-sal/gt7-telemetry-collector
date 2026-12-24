@@ -27,6 +27,8 @@ type Pipeline struct {
 	dedup *protocol.Deduper // persistent dedup state
 	pub   Publisher
 
+	steering telemetry.SteeringWheel // learns the car's steering ratio; receive goroutine only
+
 	source telemetryv1.Source // stamped on every frame; set at construction, read-only after
 
 	seq     atomic.Uint64 // frames published (also the frame sequence number)
@@ -119,6 +121,7 @@ func (p *Pipeline) Handle(payload []byte, recvTS time.Time) {
 		Gap:      gap,
 		Source:   p.source,
 	})
+	frame.SteeringWheelAngleDeg = p.steering.Angle(d)
 	p.pub.Publish(frame)
 }
 

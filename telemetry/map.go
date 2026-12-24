@@ -30,6 +30,9 @@ type CaptureMeta struct {
 // This is the seam between GT7-specific and game-agnostic types: everything downstream depends only
 // on the returned frame, never on GT7DData. Narrow integers widen to proto's int32/uint32, and lap
 // times are left unset (nil) when GT7 reports no time (a negative sentinel).
+//
+// SteeringWheelAngleDeg stays unset: it depends on earlier frames, so ingest.Pipeline sets it from a
+// SteeringWheel.
 func ToCanonical(d protocol.GT7DData, m CaptureMeta) *telemetryv1.TelemetryFrame {
 	return &telemetryv1.TelemetryFrame{
 		// Capture metadata

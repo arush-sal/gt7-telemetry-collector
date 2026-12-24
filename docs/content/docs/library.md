@@ -12,7 +12,7 @@ Full API documentation is on
 | Package | Purpose |
 | --- | --- |
 | `protocol` | Salsa20 decryption, validation, GT7 packet decoding, deduplication, and heartbeat payload. |
-| `telemetry` | Maps GT7 data and capture metadata to canonical protobuf frames. |
+| `telemetry` | Maps GT7 data and capture metadata to canonical protobuf frames, and computes the steering wheel angle. |
 | `ingest` | UDP receiver and raw/decrypt/dedup/decode/map/publish pipeline. |
 | `transport` | Buffered gRPC, Unix socket, and HTTP(S) publisher with drop-oldest handling and reconnect/backoff. |
 | `rawsink` | Asynchronous, afero-backed raw packet dumps. |
